@@ -70,7 +70,8 @@ button,select,input{font:inherit;font-size:16px}
 .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .frow select,.frow input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 10px;max-width:100%}
 .frow input{flex:1 1 220px}
-.frow select{flex:1 1 150px}
+.frow select{flex:1 1 128px}
+.frow select:disabled{opacity:.55;cursor:not-allowed}
 .btn{height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--blue);color:#fff;cursor:pointer;font-weight:700}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .btn:disabled{opacity:.45;cursor:default}
@@ -85,6 +86,7 @@ button,select,input{font:inherit;font-size:16px}
    <select id="fC" aria-label="الشركة"></select>
    <select id="fS" aria-label="الحالة"></select>
    <select id="fY" aria-label="السنة"></select>
+   <select id="fM" aria-label="الشهر"></select>
    <select id="fB" aria-label="المتحمل"></select>
    <select id="fR" aria-label="الحكم القانوني"></select>
    <button class="btn alt" id="reset" type="button">مسح التصفية</button>
@@ -593,10 +595,13 @@ const sum=a=>a.reduce((s,r)=>s+r.m,0);
 const grp=(a,f)=>{const m=new Map();for(const r of a){const k=f(r);const o=m.get(k)||{k,m:0,n:0};o.m+=r.m;o.n++;m.set(k,o)}return [...m.values()].sort((p,q)=>q.m-p.m)};
 const ageB=[['أقل من 3 أشهر',0,90],['3 – 12 شهراً',91,365],['1 – 2 سنة',366,730],['2 – 3 سنوات',731,1095],['أكثر من 3 سنوات',1096,1e9]];
 const ageOf=d=>ageB.find(b=>d>=b[1]&&d<=b[2])[0];
-const F={a:'',c:'',s:'',y:'',b:'',j:''};
-const FL={a:['fA','كل الجهات',r=>r.a,sh],c:['fC','كل الشركات',r=>r.c],s:['fS','كل الحالات',r=>r.s],y:['fY','كل السنوات',r=>String(r.y)],b:['fB','كل المتحملين',r=>r.b,v=>'المتحمل: '+v],j:['fR','الحكم القانوني: الكل',r=>r.j,v=>v==='لايوجد'?'بدون حكم قانوني':v]};
+const F={a:'',c:'',s:'',y:'',m:'',b:'',j:''};
+const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];const mLab=v=>MN[+v.slice(5,7)-1]+' '+v.slice(0,4);
+const FL={a:['fA','كل الجهات',r=>r.a,sh],c:['fC','كل الشركات',r=>r.c],s:['fS','كل الحالات',r=>r.s],y:['fY','كل السنوات',r=>String(r.y)],m:['fM','كل الشهور',r=>r.ym,mLab],b:['fB','كل المتحملين',r=>r.b,v=>'المتحمل: '+v],j:['fR','الحكم القانوني: الكل',r=>r.j,v=>v==='لايوجد'?'بدون حكم قانوني':v]};
 let q='',sortK=5,sortD=-1,page=0,ageSel='';
-for(const k in FL){const [id,all,f,lab]=FL[k];const el=document.getElementById(id);const vals=[...new Set(D.map(f))].sort((p,q)=>k==='y'?q-p:p.localeCompare(q,'ar'));el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab(v):v)}</option>`).join('');el.addEventListener('change',()=>{F[k]=el.value;page=0;render()})}
+const fillM=()=>{const el=document.getElementById('fM');if(!F.y){F.m='';el.innerHTML='<option value="">اختر السنة أولاً</option>';el.disabled=true;return}const vals=[...new Set(D.filter(r=>String(r.y)===F.y).map(r=>r.ym))].sort();if(F.m&&!vals.includes(F.m))F.m='';el.disabled=false;el.innerHTML=`<option value="">كل شهور ${esc(F.y)}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(MN[+v.slice(5,7)-1])}</option>`).join('');el.value=F.m};
+for(const k in FL){const [id,all,f,lab]=FL[k];const el=document.getElementById(id);if(k!=='m'){const vals=[...new Set(D.map(f))].sort((p,q)=>k==='y'?q-p:p.localeCompare(q,'ar'));el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab(v):v)}</option>`).join('')}el.addEventListener('change',()=>{F[k]=el.value;if(k==='y')fillM();page=0;render()})}
+fillM();
 const cur=()=>D.filter(r=>Object.keys(F).every(k=>!F[k]||FL[k][2](r)===F[k])&&(!ageSel||(r.s!=='مسددة'&&ageOf(r.age)===ageSel)));
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const PAL={light:{'--mut':'#6b7280','--line':'#e5eaf1','--ink':'#1f2937','--card':'#ffffff'},dark:{'--mut':'#9aa5b4','--line':'#273142','--ink':'#e7ecf3','--card':'#171e28'}};
@@ -608,6 +613,7 @@ window.__charts=charts;function chart(id,cfg){if(charts[id])charts[id].destroy()
 function setF(k,v){F[k]=F[k]===v?'':v;document.getElementById(FL[k][0]).value=F[k];page=0;render()}
 
 function render(){
+ fillM();
  const A=cur(),tot=sum(A),all=sum(D);
  const U=A.filter(r=>r.s!=='مسددة'),P=A.filter(r=>r.s==='مسددة'),uns=A.filter(r=>r.s==='غير مسددة'),pend=A.filter(r=>r.s==='تحت المعالجة'),old=U.filter(r=>r.age>1095),exe=U.filter(r=>r.j==='حكم تنفيذ'),emp=U.filter(r=>r.b!=='الشركة');
  document.getElementById('kpis').innerHTML=[
