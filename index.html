@@ -599,9 +599,12 @@ const F={a:'',c:'',s:'',y:'',m:'',b:'',j:''};
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];const mLab=v=>MN[+v.slice(5,7)-1]+' '+v.slice(0,4);
 const FL={a:['fA','كل الجهات',r=>r.a,sh],c:['fC','كل الشركات',r=>r.c],s:['fS','كل الحالات',r=>r.s],y:['fY','كل السنوات',r=>String(r.y)],m:['fM','كل الشهور',r=>r.ym,mLab],b:['fB','كل المتحملين',r=>r.b,v=>'المتحمل: '+v],j:['fR','الحكم القانوني: الكل',r=>r.j,v=>v==='لايوجد'?'بدون حكم قانوني':v]};
 let q='',sortK=5,sortD=-1,page=0,ageSel='';
-const fillM=()=>{const el=document.getElementById('fM');if(!F.y){F.m='';el.innerHTML='<option value="">اختر السنة أولاً</option>';el.disabled=true;return}const vals=[...new Set(D.filter(r=>String(r.y)===F.y).map(r=>r.ym))].sort();if(F.m&&!vals.includes(F.m))F.m='';el.disabled=false;el.innerHTML=`<option value="">كل شهور ${esc(F.y)}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(MN[+v.slice(5,7)-1])}</option>`).join('');el.value=F.m};
+const okR=(r,skip)=>Object.keys(F).every(j=>skip.includes(j)||!F[j]||FL[j][2](r)===F[j])&&(!ageSel||(r.s!=='مسددة'&&ageOf(r.age)===ageSel));
+const counts=(rows,f)=>{const c=new Map();for(const r of rows){const v=f(r);c.set(v,(c.get(v)||0)+1)}return c};
+const fillM=()=>{const el=document.getElementById('fM');if(!F.y){F.m='';el.innerHTML='<option value="">اختر السنة أولاً</option>';el.disabled=true;return}const c=counts(D.filter(r=>okR(r,['m'])),r=>r.ym);if(F.m&&!String(F.m).startsWith(F.y))F.m='';if(F.m&&!c.has(F.m))c.set(F.m,0);const vals=[...c.keys()].sort();el.disabled=false;el.innerHTML=`<option value="">كل شهور ${esc(F.y)}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(MN[+v.slice(5,7)-1])} (${c.get(v)})</option>`).join('');el.value=F.m};
+const fillAll=()=>{for(const k in FL){if(k==='m')continue;const [id,all,f,lab]=FL[k];const el=document.getElementById(id);const c=counts(D.filter(r=>okR(r,k==='y'?['y','m']:[k])),f);if(F[k]&&!c.has(F[k]))c.set(F[k],0);const vals=[...c.keys()].sort((p,q)=>k==='y'?q-p:String(p).localeCompare(String(q),'ar'));el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab(v):v)} (${c.get(v)})</option>`).join('');el.value=F[k]}fillM()};
 for(const k in FL){const [id,all,f,lab]=FL[k];const el=document.getElementById(id);if(k!=='m'){const vals=[...new Set(D.map(f))].sort((p,q)=>k==='y'?q-p:p.localeCompare(q,'ar'));el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(lab?lab(v):v)}</option>`).join('')}el.addEventListener('change',()=>{F[k]=el.value;if(k==='y')fillM();page=0;render()})}
-fillM();
+
 const cur=()=>D.filter(r=>Object.keys(F).every(k=>!F[k]||FL[k][2](r)===F[k])&&(!ageSel||(r.s!=='مسددة'&&ageOf(r.age)===ageSel)));
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const PAL={light:{'--mut':'#6b7280','--line':'#e5eaf1','--ink':'#1f2937','--card':'#ffffff'},dark:{'--mut':'#9aa5b4','--line':'#273142','--ink':'#e7ecf3','--card':'#171e28'}};
@@ -613,7 +616,7 @@ window.__charts=charts;function chart(id,cfg){if(charts[id])charts[id].destroy()
 function setF(k,v){F[k]=F[k]===v?'':v;document.getElementById(FL[k][0]).value=F[k];page=0;render()}
 
 function render(){
- fillM();
+ fillAll();
  const A=cur(),tot=sum(A),all=sum(D);
  const U=A.filter(r=>r.s!=='مسددة'),P=A.filter(r=>r.s==='مسددة'),uns=A.filter(r=>r.s==='غير مسددة'),pend=A.filter(r=>r.s==='تحت المعالجة'),old=U.filter(r=>r.age>1095),exe=U.filter(r=>r.j==='حكم تنفيذ'),emp=U.filter(r=>r.b!=='الشركة');
  document.getElementById('kpis').innerHTML=[
